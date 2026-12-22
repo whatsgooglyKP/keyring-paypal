@@ -1,0 +1,2365 @@
+{
+  "note": "Hand-labeled saved-card charge scenarios scored by scripts/eval_recognizer.py. Positive class = not the cardholder. Model threshold: P(not you) >= 0.5, matching the app alert rule looks-like-you < 50%. These are scenario-eval numbers, not the synthetic held-out metrics in model/metrics.json, and not real-world production performance.",
+  "n_scenarios": 50,
+  "threshold": 0.5,
+  "positive_class": "not_cardholder",
+  "model_artifact": "model/keyring_model.json",
+  "feature_source": "src/model.ts buildFeatures (must match scripts/train_model.py row())",
+  "rules_baseline": {
+    "description": "Flag if any of: dormant and amount > 1.5\u00d7 usual; micro amount with 24h velocity \u2265 2; subscription off-cycle and amount > 1.5\u00d7 plan; amount \u2265 4\u00d7 usual and not a recurring fit; night and amount > 2\u00d7 usual and not a recurring fit; first charge \u2265 $200; first charge that is also a micro amount.",
+    "precision": 0.8696,
+    "recall": 0.7407,
+    "false_alarm_rate": 0.1304,
+    "f1": 0.8,
+    "accuracy": 0.8,
+    "confusion_matrix": {
+      "tn": 20,
+      "fp": 3,
+      "fn": 7,
+      "tp": 20
+    },
+    "support": {
+      "cardholder": 23,
+      "not_cardholder": 27,
+      "total": 50
+    },
+    "misses": [
+      {
+        "id": "S14",
+        "title": "Gym $39 monthly after 14 months dormant",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "Canceled gym starts billing the old $39 membership again after 425 days."
+      },
+      {
+        "id": "S16",
+        "title": "Streaming $15.49 after 11 months silent",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "Forgotten streaming card billed the old plan after 330 dormant days."
+      },
+      {
+        "id": "S27",
+        "title": "First grocery $54",
+        "label": "cardholder",
+        "predicted": "not_cardholder",
+        "kind": "false_alarm",
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual"
+        ],
+        "story": "First shop at a new market, typical basket, daytime."
+      },
+      {
+        "id": "S33",
+        "title": "Maison Vale $2,450 first purchase (confirmed)",
+        "label": "cardholder",
+        "predicted": "not_cardholder",
+        "kind": "false_alarm",
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "amount is 4\u00d7 or more of the usual charge here",
+          "first charge at this merchant for $200 or more"
+        ],
+        "story": "Demo smart-checkout: cardholder confirmed a $2,450 dress. Unusual amount, but labeled legitimate."
+      },
+      {
+        "id": "S34",
+        "title": "Bean & Brew $1.00 test charge",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "Demo preset: $1.00 at the coffee shop."
+      },
+      {
+        "id": "S38",
+        "title": "Daytime $1.50 single probe",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "Single $1.50 charge, no burst, last purchase 3 days ago."
+      },
+      {
+        "id": "S41",
+        "title": "Plan price up 20% on cycle",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "On-cycle timing but $18.59 vs $15.49 (outside the 10% fit band)."
+      },
+      {
+        "id": "S44",
+        "title": "Dormant 181 days, same $12.99 plan",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "Just past the 180-day dormant line, old plan amount returns."
+      },
+      {
+        "id": "S47",
+        "title": "First purchase $180 daytime",
+        "label": "cardholder",
+        "predicted": "not_cardholder",
+        "kind": "false_alarm",
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "story": "First charge at a new clothing shop, $180, daytime \u2014 high but plausible."
+      },
+      {
+        "id": "S48",
+        "title": "Micro $1.99 with no burst",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "kind": "miss",
+        "reasons": [],
+        "story": "Just under the $2 micro-amount line, single charge, usual $15."
+      }
+    ]
+  },
+  "logistic_regression": {
+    "description": "Standardized logistic regression from model/keyring_model.json (trained on synthetic data).",
+    "precision": 0.9,
+    "recall": 0.6667,
+    "false_alarm_rate": 0.087,
+    "f1": 0.766,
+    "accuracy": 0.78,
+    "confusion_matrix": {
+      "tn": 21,
+      "fp": 2,
+      "fn": 9,
+      "tp": 18
+    },
+    "support": {
+      "cardholder": 23,
+      "not_cardholder": 27,
+      "total": 50
+    },
+    "misses": [
+      {
+        "id": "S14",
+        "title": "Gym $39 monthly after 14 months dormant",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.684781,
+        "kind": "miss",
+        "story": "Canceled gym starts billing the old $39 membership again after 425 days."
+      },
+      {
+        "id": "S16",
+        "title": "Streaming $15.49 after 11 months silent",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.712131,
+        "kind": "miss",
+        "story": "Forgotten streaming card billed the old plan after 330 dormant days."
+      },
+      {
+        "id": "S29",
+        "title": "First charge $1.00 card test",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.969015,
+        "kind": "miss",
+        "story": "Brand-new merchant token, $1.00 probe, daytime."
+      },
+      {
+        "id": "S30",
+        "title": "First charge $0.50 night probe",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.899812,
+        "kind": "miss",
+        "story": "New merchant, $0.50 at 2am \u2014 classic card-testing pattern."
+      },
+      {
+        "id": "S33",
+        "title": "Maison Vale $2,450 first purchase (confirmed)",
+        "label": "cardholder",
+        "predicted": "not_cardholder",
+        "looksLikeYou": 0.01,
+        "kind": "false_alarm",
+        "story": "Demo smart-checkout: cardholder confirmed a $2,450 dress. Unusual amount, but labeled legitimate."
+      },
+      {
+        "id": "S34",
+        "title": "Bean & Brew $1.00 test charge",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.805823,
+        "kind": "miss",
+        "story": "Demo preset: $1.00 at the coffee shop."
+      },
+      {
+        "id": "S38",
+        "title": "Daytime $1.50 single probe",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.958797,
+        "kind": "miss",
+        "story": "Single $1.50 charge, no burst, last purchase 3 days ago."
+      },
+      {
+        "id": "S41",
+        "title": "Plan price up 20% on cycle",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.927341,
+        "kind": "miss",
+        "story": "On-cycle timing but $18.59 vs $15.49 (outside the 10% fit band)."
+      },
+      {
+        "id": "S44",
+        "title": "Dormant 181 days, same $12.99 plan",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.694185,
+        "kind": "miss",
+        "story": "Just past the 180-day dormant line, old plan amount returns."
+      },
+      {
+        "id": "S47",
+        "title": "First purchase $180 daytime",
+        "label": "cardholder",
+        "predicted": "not_cardholder",
+        "looksLikeYou": 0.093964,
+        "kind": "false_alarm",
+        "story": "First charge at a new clothing shop, $180, daytime \u2014 high but plausible."
+      },
+      {
+        "id": "S48",
+        "title": "Micro $1.99 with no burst",
+        "label": "not_cardholder",
+        "predicted": "cardholder",
+        "looksLikeYou": 0.936007,
+        "kind": "miss",
+        "story": "Just under the $2 micro-amount line, single charge, usual $15."
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "S01",
+      "category": "normal_recurring",
+      "title": "StreamCo+ monthly renewal",
+      "label": "cardholder",
+      "story": "Premium monthly $15.49 charged 30 days after the last renewal.",
+      "signals": {
+        "amount": 15.49,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 30,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.802754,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.433987,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 2.8e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S02",
+      "category": "normal_recurring",
+      "title": "StreamCo+ renewal one day early",
+      "label": "cardholder",
+      "story": "Same plan, billed 29 days after the last charge (within the 3-day window).",
+      "signals": {
+        "amount": 15.49,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 29,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.802754,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.401197,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 2.8e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S03",
+      "category": "normal_recurring",
+      "title": "StreamCo+ renewal two days late",
+      "label": "cardholder",
+      "story": "Retry two days after the usual cycle, same amount.",
+      "signals": {
+        "amount": 15.49,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 32,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.802754,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.496508,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 2.8e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S04",
+      "category": "normal_recurring",
+      "title": "Weekly meal-kit renewal",
+      "label": "cardholder",
+      "story": "A $22.99 weekly plan charged 7 days after the last box.",
+      "signals": {
+        "amount": 22.99,
+        "usualAmount": 22.99,
+        "hasSub": true,
+        "subAmount": 22.99,
+        "daysSinceLast": 7,
+        "intervalDays": 7,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.177637,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 2.079442,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 4e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S05",
+      "category": "normal_recurring",
+      "title": "Annual cloud backup renewal",
+      "label": "cardholder",
+      "story": "A $49.00 yearly plan charged 365 days after the last renewal.",
+      "signals": {
+        "amount": 49.0,
+        "usualAmount": 49.0,
+        "hasSub": true,
+        "subAmount": 49.0,
+        "daysSinceLast": 365,
+        "intervalDays": 365,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.912023,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 5.902633,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.000321,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S06",
+      "category": "normal_recurring",
+      "title": "News membership $9.99 on cycle",
+      "label": "cardholder",
+      "story": "Monthly news plan, exact amount, 30-day cycle.",
+      "signals": {
+        "amount": 9.99,
+        "usualAmount": 9.99,
+        "hasSub": true,
+        "subAmount": 9.99,
+        "daysSinceLast": 30,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.396986,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.433987,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 2.6e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S07",
+      "category": "normal_recurring",
+      "title": "Gym membership still active $39",
+      "label": "cardholder",
+      "story": "IronWorks still in use: $39.00 monthly, 30 days after last bill, not dormant.",
+      "signals": {
+        "amount": 39.0,
+        "usualAmount": 39.0,
+        "hasSub": true,
+        "subAmount": 39.0,
+        "daysSinceLast": 30,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.688879,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.433987,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 3.4e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S08",
+      "category": "normal_recurring",
+      "title": "Music plan $12.99 on cycle at night",
+      "label": "cardholder",
+      "story": "On-cycle renewal that happens to post after midnight. Amount and cycle still match.",
+      "signals": {
+        "amount": 12.99,
+        "usualAmount": 12.99,
+        "hasSub": true,
+        "subAmount": 12.99,
+        "daysSinceLast": 30,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": true,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.638343,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.433987,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 1.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.000254,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S09",
+      "category": "normal_recurring",
+      "title": "Coffee usual latte",
+      "label": "cardholder",
+      "story": "Bean & Brew $6.25 latte, usual spend around $6, last visit 2 days ago.",
+      "signals": {
+        "amount": 6.25,
+        "usualAmount": 6.1,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 2,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 1.981001,
+        "log_amount_ratio": 0.020907,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.098612,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.001116,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S10",
+      "category": "normal_recurring",
+      "title": "Coffee slightly larger order",
+      "label": "cardholder",
+      "story": "Two drinks, $11.40, usual around $6.50, last visit yesterday.",
+      "signals": {
+        "amount": 11.4,
+        "usualAmount": 6.5,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 1
+      },
+      "features": {
+        "log_amount": 2.517696,
+        "log_amount_ratio": 0.502793,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.693147,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 1.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.12953,
+        "looksLikeYou": 0.87047,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S11",
+      "category": "normal_recurring",
+      "title": "Grocery run near usual",
+      "label": "cardholder",
+      "story": "Neighborhood market $42.18, usual $38, last shop 5 days ago.",
+      "signals": {
+        "amount": 42.18,
+        "usualAmount": 38.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 5,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.765377,
+        "log_amount_ratio": 0.101816,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.791759,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.001815,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S12",
+      "category": "normal_recurring",
+      "title": "Transit top-up",
+      "label": "cardholder",
+      "story": "Usual $20 transit reload, 4 days after the last one.",
+      "signals": {
+        "amount": 20.0,
+        "usualAmount": 20.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 4,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.044522,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.609438,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.00117,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S13",
+      "category": "canceled_gym",
+      "title": "IronWorks $249 reactivation after 14 months",
+      "label": "not_cardholder",
+      "story": "Demo story: gym you quit, last charge 425 days ago, sudden $249 fee vs usual $39.",
+      "signals": {
+        "amount": 249.0,
+        "usualAmount": 39.0,
+        "hasSub": true,
+        "subAmount": 39.0,
+        "daysSinceLast": 425,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 5.521461,
+        "log_amount_ratio": 1.832581,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 6.054439,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "subscription merchant charging > 1.5\u00d7 plan price off-cycle",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.996045,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S14",
+      "category": "canceled_gym",
+      "title": "Gym $39 monthly after 14 months dormant",
+      "label": "not_cardholder",
+      "story": "Canceled gym starts billing the old $39 membership again after 425 days.",
+      "signals": {
+        "amount": 39.0,
+        "usualAmount": 39.0,
+        "hasSub": true,
+        "subAmount": 39.0,
+        "daysSinceLast": 425,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.688879,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 6.054439,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.315219,
+        "looksLikeYou": 0.684781,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S15",
+      "category": "canceled_gym",
+      "title": "Gym $199 annual conversion after cancel",
+      "label": "not_cardholder",
+      "story": "Old gym charges a $199 'annual plan' 400 days after the last $39 bill.",
+      "signals": {
+        "amount": 199.0,
+        "usualAmount": 39.0,
+        "hasSub": true,
+        "subAmount": 39.0,
+        "daysSinceLast": 400,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 5.298317,
+        "log_amount_ratio": 1.609438,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 5.993961,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "subscription merchant charging > 1.5\u00d7 plan price off-cycle",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.991618,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S16",
+      "category": "canceled_gym",
+      "title": "Streaming $15.49 after 11 months silent",
+      "label": "not_cardholder",
+      "story": "Forgotten streaming card billed the old plan after 330 dormant days.",
+      "signals": {
+        "amount": 15.49,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 330,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.802754,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 5.802118,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.287869,
+        "looksLikeYou": 0.712131,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S17",
+      "category": "canceled_gym",
+      "title": "Gym late fee $75 after 8 months",
+      "label": "not_cardholder",
+      "story": "Canceled membership, 240 days quiet, then a $75 late fee.",
+      "signals": {
+        "amount": 75.0,
+        "usualAmount": 39.0,
+        "hasSub": true,
+        "subAmount": 39.0,
+        "daysSinceLast": 240,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 4.330733,
+        "log_amount_ratio": 0.641854,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 5.484797,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "subscription merchant charging > 1.5\u00d7 plan price off-cycle"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.82435,
+        "looksLikeYou": 0.17565,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S18",
+      "category": "canceled_gym",
+      "title": "Cloud storage $99 after 2 years",
+      "label": "not_cardholder",
+      "story": "Old backup plan silent for 730 days, then a $99 charge.",
+      "signals": {
+        "amount": 99.0,
+        "usualAmount": 9.99,
+        "hasSub": true,
+        "subAmount": 9.99,
+        "daysSinceLast": 730,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 4.60517,
+        "log_amount_ratio": 2.208184,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 6.594413,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "subscription merchant charging > 1.5\u00d7 plan price off-cycle",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.998422,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S19",
+      "category": "amount_spike",
+      "title": "StreamCo+ $89.99 off-cycle upgrade",
+      "label": "not_cardholder",
+      "story": "Demo story: $89.99 'annual upgrade' 8 days after a $15.49 renewal.",
+      "signals": {
+        "amount": 89.99,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 8,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 4.51075,
+        "log_amount_ratio": 1.707995,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 2.197225,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "subscription merchant charging > 1.5\u00d7 plan price off-cycle",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.951838,
+        "looksLikeYou": 0.048162,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S20",
+      "category": "amount_spike",
+      "title": "Coffee $86 catering spike",
+      "label": "not_cardholder",
+      "story": "Usual latte ~$6, then an $86 charge two days later.",
+      "signals": {
+        "amount": 86.0,
+        "usualAmount": 6.25,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 2,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 4.465908,
+        "log_amount_ratio": 2.484907,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.098612,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.843507,
+        "looksLikeYou": 0.156493,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S21",
+      "category": "amount_spike",
+      "title": "Grocery $410 vs usual $38",
+      "label": "not_cardholder",
+      "story": "Everyday merchant, 10\u00d7 usual amount, 3 days after last shop.",
+      "signals": {
+        "amount": 410.0,
+        "usualAmount": 38.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 3,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 6.018593,
+        "log_amount_ratio": 2.355032,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.386294,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.820932,
+        "looksLikeYou": 0.179068,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S22",
+      "category": "amount_spike",
+      "title": "Rideshare $240 vs usual $18",
+      "label": "not_cardholder",
+      "story": "Usual $18 ride, then $240 the same week.",
+      "signals": {
+        "amount": 240.0,
+        "usualAmount": 18.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 4,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 5.484797,
+        "log_amount_ratio": 2.540358,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.609438,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.877542,
+        "looksLikeYou": 0.122458,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S23",
+      "category": "amount_spike",
+      "title": "App store $199 vs usual $4.99",
+      "label": "not_cardholder",
+      "story": "Usual in-app $4.99, then a $199 charge.",
+      "signals": {
+        "amount": 199.0,
+        "usualAmount": 4.99,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 6,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 5.298317,
+        "log_amount_ratio": 3.508226,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.94591,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.993287,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S24",
+      "category": "amount_spike",
+      "title": "Subscription 8\u00d7 plan price mid-cycle",
+      "label": "not_cardholder",
+      "story": "News plan $9.99, then $79.92 twelve days after the last renewal.",
+      "signals": {
+        "amount": 79.92,
+        "usualAmount": 9.99,
+        "hasSub": true,
+        "subAmount": 9.99,
+        "daysSinceLast": 12,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 4.393461,
+        "log_amount_ratio": 1.996475,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 2.564949,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "subscription merchant charging > 1.5\u00d7 plan price off-cycle",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.978548,
+        "looksLikeYou": 0.021452,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S25",
+      "category": "amount_spike",
+      "title": "Pharmacy $320 vs usual $22",
+      "label": "not_cardholder",
+      "story": "Usual $22 copay, then $320 at the same pharmacy.",
+      "signals": {
+        "amount": 320.0,
+        "usualAmount": 22.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 9,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 5.771441,
+        "log_amount_ratio": 2.635947,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 2.302585,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.900129,
+        "looksLikeYou": 0.099871,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S26",
+      "category": "new_merchant",
+      "title": "First coffee $5.75",
+      "label": "cardholder",
+      "story": "First charge ever at a new coffee shop, ordinary latte amount, daytime.",
+      "signals": {
+        "amount": 5.75,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 1.909543,
+        "log_amount_ratio": -1.348554,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.000118,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S27",
+      "category": "new_merchant",
+      "title": "First grocery $54",
+      "label": "cardholder",
+      "story": "First shop at a new market, typical basket, daytime.",
+      "signals": {
+        "amount": 54.0,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 4.007333,
+        "log_amount_ratio": 0.749237,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.138025,
+        "looksLikeYou": 0.861975,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S28",
+      "category": "new_merchant",
+      "title": "First streaming signup $15.49",
+      "label": "cardholder",
+      "story": "Cardholder starts a new $15.49 streaming plan. First charge, daytime.",
+      "signals": {
+        "amount": 15.49,
+        "usualAmount": 25.0,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 1000,
+        "intervalDays": 30,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.802754,
+        "log_amount_ratio": -0.455342,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.124375,
+        "looksLikeYou": 0.875625,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S29",
+      "category": "new_merchant",
+      "title": "First charge $1.00 card test",
+      "label": "not_cardholder",
+      "story": "Brand-new merchant token, $1.00 probe, daytime.",
+      "signals": {
+        "amount": 1.0,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 0.693147,
+        "log_amount_ratio": -2.564949,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "first charge is a tiny test-sized amount"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.030985,
+        "looksLikeYou": 0.969015,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S30",
+      "category": "new_merchant",
+      "title": "First charge $0.50 night probe",
+      "label": "not_cardholder",
+      "story": "New merchant, $0.50 at 2am \u2014 classic card-testing pattern.",
+      "signals": {
+        "amount": 0.5,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": true,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 0.405465,
+        "log_amount_ratio": -2.852631,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 1.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "first charge is a tiny test-sized amount"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.100188,
+        "looksLikeYou": 0.899812,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S31",
+      "category": "new_merchant",
+      "title": "First luxury $1,850 at night",
+      "label": "not_cardholder",
+      "story": "First charge at an unknown merchant, $1,850, after midnight.",
+      "signals": {
+        "amount": 1850.0,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": true,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 7.523481,
+        "log_amount_ratio": 4.265385,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 1.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "amount is 4\u00d7 or more of the usual charge here",
+          "late-night charge more than 2\u00d7 usual",
+          "first charge at this merchant for $200 or more"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.999996,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S32",
+      "category": "new_merchant",
+      "title": "First electronics $980 daytime",
+      "label": "not_cardholder",
+      "story": "First charge at a new electronics shop for $980.",
+      "signals": {
+        "amount": 980.0,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 6.888572,
+        "log_amount_ratio": 3.630476,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "amount is 4\u00d7 or more of the usual charge here",
+          "first charge at this merchant for $200 or more"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.999691,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S33",
+      "category": "new_merchant",
+      "title": "Maison Vale $2,450 first purchase (confirmed)",
+      "label": "cardholder",
+      "story": "Demo smart-checkout: cardholder confirmed a $2,450 dress. Unusual amount, but labeled legitimate.",
+      "signals": {
+        "amount": 2450.0,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 7.804251,
+        "log_amount_ratio": 4.546155,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "amount is 4\u00d7 or more of the usual charge here",
+          "first charge at this merchant for $200 or more"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.999987,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S34",
+      "category": "card_testing",
+      "title": "Bean & Brew $1.00 test charge",
+      "label": "not_cardholder",
+      "story": "Demo preset: $1.00 at the coffee shop.",
+      "signals": {
+        "amount": 1.0,
+        "usualAmount": 6.25,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 0.693147,
+        "log_amount_ratio": -1.287854,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.693147,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.194177,
+        "looksLikeYou": 0.805823,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S35",
+      "category": "card_testing",
+      "title": "Burst of $1.25 after two charges today",
+      "label": "not_cardholder",
+      "story": "Two charges already in 24h, then another $1.25.",
+      "signals": {
+        "amount": 1.25,
+        "usualAmount": 6.25,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 0.1,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 2
+      },
+      "features": {
+        "log_amount": 0.81093,
+        "log_amount_ratio": -1.170071,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.09531,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 2.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "tiny test-sized charge during a 24h burst"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.995434,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S36",
+      "category": "card_testing",
+      "title": "Night burst $1.80 with velocity 4",
+      "label": "not_cardholder",
+      "story": "Four charges in 24h, $1.80 at 3am.",
+      "signals": {
+        "amount": 1.8,
+        "usualAmount": 14.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 0.05,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": true,
+        "velocity24h": 4
+      },
+      "features": {
+        "log_amount": 1.029619,
+        "log_amount_ratio": -1.678431,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.04879,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 1.0,
+        "velocity_24h": 4.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "tiny test-sized charge during a 24h burst"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.999996,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S37",
+      "category": "card_testing",
+      "title": "Six $0.99 probes in a day",
+      "label": "not_cardholder",
+      "story": "Velocity 6, micro amount, not first charge.",
+      "signals": {
+        "amount": 0.99,
+        "usualAmount": 18.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 0.2,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 6
+      },
+      "features": {
+        "log_amount": 0.688135,
+        "log_amount_ratio": -2.256304,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.182322,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 6.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "tiny test-sized charge during a 24h burst"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.999999,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S38",
+      "category": "card_testing",
+      "title": "Daytime $1.50 single probe",
+      "label": "not_cardholder",
+      "story": "Single $1.50 charge, no burst, last purchase 3 days ago.",
+      "signals": {
+        "amount": 1.5,
+        "usualAmount": 14.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 3,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 0.916291,
+        "log_amount_ratio": -1.791759,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.386294,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.041203,
+        "looksLikeYou": 0.958797,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S39",
+      "category": "borderline",
+      "title": "Renewal 4 days late, same amount",
+      "label": "cardholder",
+      "story": "Just outside the 3-day cycle window (34 days), amount still $15.49.",
+      "signals": {
+        "amount": 15.49,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 34,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.802754,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 3.555348,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.040565,
+        "looksLikeYou": 0.959435,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S40",
+      "category": "borderline",
+      "title": "Plan price up 8% on cycle",
+      "label": "cardholder",
+      "story": "On-cycle renewal, amount $16.73 vs plan $15.49 (within 10%).",
+      "signals": {
+        "amount": 16.73,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 30,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.875258,
+        "log_amount_ratio": 0.072504,
+        "recurring_fit": 1.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 3.433987,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 3.6e-05,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S41",
+      "category": "borderline",
+      "title": "Plan price up 20% on cycle",
+      "label": "not_cardholder",
+      "story": "On-cycle timing but $18.59 vs $15.49 (outside the 10% fit band).",
+      "signals": {
+        "amount": 18.59,
+        "usualAmount": 15.49,
+        "hasSub": true,
+        "subAmount": 15.49,
+        "daysSinceLast": 30,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.975019,
+        "log_amount_ratio": 0.172265,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 3.433987,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.072659,
+        "looksLikeYou": 0.927341,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S42",
+      "category": "borderline",
+      "title": "Coffee $18 vs usual $6.25",
+      "label": "cardholder",
+      "story": "Cardholder bought a bag of beans: about 3\u00d7 usual, daytime, no burst.",
+      "signals": {
+        "amount": 18.0,
+        "usualAmount": 6.25,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 3,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.944439,
+        "log_amount_ratio": 0.963438,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.386294,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.026411,
+        "looksLikeYou": 0.973589,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S43",
+      "category": "borderline",
+      "title": "Coffee $28 vs usual $6.25 at night",
+      "label": "not_cardholder",
+      "story": "4.5\u00d7 usual latte spend, after midnight.",
+      "signals": {
+        "amount": 28.0,
+        "usualAmount": 6.25,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": true,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.367296,
+        "log_amount_ratio": 1.386294,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.693147,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 1.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here",
+          "late-night charge more than 2\u00d7 usual"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.555605,
+        "looksLikeYou": 0.444395,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S44",
+      "category": "borderline",
+      "title": "Dormant 181 days, same $12.99 plan",
+      "label": "not_cardholder",
+      "story": "Just past the 180-day dormant line, old plan amount returns.",
+      "signals": {
+        "amount": 12.99,
+        "usualAmount": 12.99,
+        "hasSub": true,
+        "subAmount": 12.99,
+        "daysSinceLast": 181,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.638343,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 5.204007,
+        "dormant": 1.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.305815,
+        "looksLikeYou": 0.694185,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S45",
+      "category": "borderline",
+      "title": "179 days since last, same plan amount",
+      "label": "cardholder",
+      "story": "Just inside the dormant cutoff, same $12.99, but 179 days is far off a 30-day cycle.",
+      "signals": {
+        "amount": 12.99,
+        "usualAmount": 12.99,
+        "hasSub": true,
+        "subAmount": 12.99,
+        "daysSinceLast": 179,
+        "intervalDays": 30,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 2.638343,
+        "log_amount_ratio": 0.0,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 1.0,
+        "log_days_since_last": 5.192957,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.028639,
+        "looksLikeYou": 0.971361,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S46",
+      "category": "borderline",
+      "title": "Returning merchant after 90 days, usual amount",
+      "label": "cardholder",
+      "story": "Seasonal shop, $45, usual $42, 90 days later, daytime.",
+      "signals": {
+        "amount": 45.0,
+        "usualAmount": 42.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 90,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 3.828641,
+        "log_amount_ratio": 0.067441,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 4.51086,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.000956,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S47",
+      "category": "borderline",
+      "title": "First purchase $180 daytime",
+      "label": "cardholder",
+      "story": "First charge at a new clothing shop, $180, daytime \u2014 high but plausible.",
+      "signals": {
+        "amount": 180.0,
+        "usualAmount": 25.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 1000,
+        "intervalDays": 0,
+        "firstCharge": true,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 5.198497,
+        "log_amount_ratio": 1.9404,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 6.908755,
+        "dormant": 1.0,
+        "first_charge": 1.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "card dormant 180+ days and amount > 1.5\u00d7 usual",
+          "amount is 4\u00d7 or more of the usual charge here"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.906036,
+        "looksLikeYou": 0.093964,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    },
+    {
+      "id": "S48",
+      "category": "borderline",
+      "title": "Micro $1.99 with no burst",
+      "label": "not_cardholder",
+      "story": "Just under the $2 micro-amount line, single charge, usual $15.",
+      "signals": {
+        "amount": 1.99,
+        "usualAmount": 15.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 2,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 1.095273,
+        "log_amount_ratio": -1.677315,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.098612,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 1.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 0.063993,
+        "looksLikeYou": 0.936007,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S49",
+      "category": "borderline",
+      "title": "Amount $2.00 exactly, usual $15",
+      "label": "cardholder",
+      "story": "Just at the micro-amount boundary ($2 is not micro), ordinary merchant.",
+      "signals": {
+        "amount": 2.0,
+        "usualAmount": 15.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 2,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": false,
+        "velocity24h": 0
+      },
+      "features": {
+        "log_amount": 1.098612,
+        "log_amount_ratio": -1.673976,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 1.098612,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 0.0,
+        "velocity_24h": 0.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": false,
+        "reasons": [],
+        "predicted": "cardholder"
+      },
+      "model": {
+        "pNotYou": 4e-06,
+        "looksLikeYou": 0.99,
+        "flagged": false,
+        "predicted": "cardholder"
+      }
+    },
+    {
+      "id": "S50",
+      "category": "borderline",
+      "title": "Takeover $640 at 1am vs usual $16",
+      "label": "not_cardholder",
+      "story": "Everyday merchant, 40\u00d7 usual, late night, two other charges in 24h.",
+      "signals": {
+        "amount": 640.0,
+        "usualAmount": 16.0,
+        "hasSub": false,
+        "subAmount": 0,
+        "daysSinceLast": 0.4,
+        "intervalDays": 0,
+        "firstCharge": false,
+        "night": true,
+        "velocity24h": 2
+      },
+      "features": {
+        "log_amount": 6.463029,
+        "log_amount_ratio": 3.629816,
+        "recurring_fit": 0.0,
+        "off_cycle_sub": 0.0,
+        "log_days_since_last": 0.336472,
+        "dormant": 0.0,
+        "first_charge": 0.0,
+        "night": 1.0,
+        "velocity_24h": 2.0,
+        "micro_amount": 0.0
+      },
+      "rules": {
+        "flagged": true,
+        "reasons": [
+          "amount is 4\u00d7 or more of the usual charge here",
+          "late-night charge more than 2\u00d7 usual"
+        ],
+        "predicted": "not_cardholder"
+      },
+      "model": {
+        "pNotYou": 0.999999,
+        "looksLikeYou": 0.01,
+        "flagged": true,
+        "predicted": "not_cardholder"
+      }
+    }
+  ]
+}

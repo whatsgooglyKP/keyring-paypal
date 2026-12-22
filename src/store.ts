@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { DATA_DIR } from "./paths.js";
 import type { ApiCall } from "./paypal.js";
 import type { Recognition } from "./recognizer.js";
@@ -50,19 +51,132 @@ export interface State {
   cards: Card[]; charges: Charge[]; consents: Consent[]; intents: Intent[]; apiLog: ApiCall[]; alerts: Alert[];
 }
 
-const FILE = path.join(DATA_DIR, "state.json");
+/** Clients that send no session cookie or header (scripts/smoke.mjs) share this id, so existing API routes keep working. */
+export const DEFAULT_SESSION = "default";
+export const SESSION_COOKIE = "keyring_sid";
+export const SESSION_HEADER = "x-keyring-session";
+/** Idle sessions older than this are deleted. Override with KEYRING_SESSION_TTL_MS. */
+export const SESSION_TTL_MS = Number(process.env.KEYRING_SESSION_TTL_MS) || 24 * 60 * 60 * 1000;
+const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
+
+const LEGACY_FILE = path.join(DATA_DIR, "state.json");
+const SESSIONS_DIR = path.join(DATA_DIR, "sessions");
 const empty = (): State => ({ cards: [], charges: [], consents: [], intents: [], apiLog: [], alerts: [] });
 
-export function load(): State {
-  try { return { ...empty(), ...JSON.parse(fs.readFileSync(FILE, "utf8")) }; } catch { return empty(); }
+interface SessionFile { lastAccess: number; state: State }
+
+const als = new AsyncLocalStorage<{ sessionId: string }>();
+
+export function currentSessionId(): string {
+  return als.getStore()?.sessionId ?? DEFAULT_SESSION;
 }
-export function save(s: State) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  s.apiLog = s.apiLog.slice(-200);
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
-  fs.renameSync(tmp, FILE);
+
+export function runWithSession<T>(sessionId: string, fn: () => T): T {
+  return als.run({ sessionId: normalizeSessionId(sessionId) }, fn);
 }
+
+export function normalizeSessionId(raw: string | undefined | null): string {
+  const s = String(raw || "").trim();
+  if (!s || s === DEFAULT_SESSION) return DEFAULT_SESSION;
+  if (!SESSION_ID_RE.test(s)) return DEFAULT_SESSION;
+  return s;
+}
+
+export function newSessionId(): string {
+  return crypto.randomBytes(16).toString("hex");
+}
+
+function sessionPath(sessionId: string): string {
+  return path.join(SESSIONS_DIR, `${normalizeSessionId(sessionId)}.json`);
+}
+
+function readSessionFile(sessionId: string): SessionFile | null {
+  try {
+    const raw = JSON.parse(fs.readFileSync(sessionPath(sessionId), "utf8"));
+    if (raw && typeof raw === "object" && raw.state) return { lastAccess: Number(raw.lastAccess) || Date.now(), state: { ...empty(), ...raw.state } };
+    // Older shape: a bare State object.
+    if (raw && typeof raw === "object" && Array.isArray(raw.cards)) return { lastAccess: Date.now(), state: { ...empty(), ...raw } };
+  } catch { /* missing or unreadable */ }
+  return null;
+}
+
+function writeSessionFile(sessionId: string, state: State, lastAccess = Date.now()) {
+  fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+  state.apiLog = state.apiLog.slice(-200);
+  const file = sessionPath(sessionId);
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ lastAccess, state } satisfies SessionFile, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+/** One-time lift of the pre-session data/state.json into the default session, so a restart does not drop an in-flight demo. */
+function migrateLegacyIfNeeded() {
+  if (readSessionFile(DEFAULT_SESSION)) return;
+  try {
+    const legacy = JSON.parse(fs.readFileSync(LEGACY_FILE, "utf8"));
+    if (legacy && typeof legacy === "object") writeSessionFile(DEFAULT_SESSION, { ...empty(), ...legacy });
+  } catch { /* no legacy file */ }
+}
+
+export function load(sessionId = currentSessionId()): State {
+  migrateLegacyIfNeeded();
+  const sid = normalizeSessionId(sessionId);
+  const found = readSessionFile(sid);
+  if (!found) return empty();
+  if (Date.now() - found.lastAccess > SESSION_TTL_MS && sid !== DEFAULT_SESSION) {
+    try { fs.unlinkSync(sessionPath(sid)); } catch { /* already gone */ }
+    return empty();
+  }
+  return found.state;
+}
+
+export function save(s: State, sessionId = currentSessionId()) {
+  writeSessionFile(normalizeSessionId(sessionId), s);
+}
+
+export function touch(sessionId = currentSessionId()) {
+  const sid = normalizeSessionId(sessionId);
+  const found = readSessionFile(sid);
+  if (!found) return;
+  if (Date.now() - found.lastAccess > SESSION_TTL_MS && sid !== DEFAULT_SESSION) {
+    try { fs.unlinkSync(sessionPath(sid)); } catch { /* already gone */ }
+    return;
+  }
+  writeSessionFile(sid, found.state, Date.now());
+}
+
+export function clearSession(sessionId = currentSessionId()) {
+  const sid = normalizeSessionId(sessionId);
+  try { fs.unlinkSync(sessionPath(sid)); } catch { /* missing */ }
+  if (sid === DEFAULT_SESSION) {
+    try { fs.unlinkSync(LEGACY_FILE); } catch { /* missing */ }
+  }
+}
+
+/** Drop idle visitor sessions. The default session used by smoke.mjs is kept until an explicit reset. */
+export function cleanupExpiredSessions(now = Date.now()): number {
+  migrateLegacyIfNeeded();
+  let n = 0;
+  let names: string[] = [];
+  try { names = fs.readdirSync(SESSIONS_DIR); } catch { return 0; }
+  for (const name of names) {
+    if (!name.endsWith(".json")) continue;
+    const sid = name.slice(0, -5);
+    if (sid === DEFAULT_SESSION) continue;
+    const found = readSessionFile(sid);
+    if (!found || now - found.lastAccess > SESSION_TTL_MS) {
+      try { fs.unlinkSync(path.join(SESSIONS_DIR, name)); n++; } catch { /* ignore */ }
+    }
+  }
+  return n;
+}
+
+export function listSessionIds(): string[] {
+  try {
+    return fs.readdirSync(SESSIONS_DIR).filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5));
+  } catch { return []; }
+}
+
 export const id = (p: string) => `${p}_${crypto.randomBytes(5).toString("hex")}`;
 export const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 

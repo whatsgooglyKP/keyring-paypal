@@ -24,6 +24,7 @@
     <span id="keyStatus" class="pill">No key yet</span>
     <button id="enableNotif" class="secondary small-btn" hidden>Enable desktop alerts</button>
     <button id="bell" class="secondary bell" aria-label="Alerts, 0 unread" title="Suspicious-charge alerts" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg> Alerts<span id="bellCount" class="bell-count" hidden>0</span></button>
+    <button id="guidedDemo" class="primary">Guided demo</button>
     <button id="reset" class="bad">Reset demo</button>
   </div>
 </header>
@@ -31,27 +32,32 @@
 <main>
   <section class="hero">
     <h1>Every card you've saved, in one key you hold.</h1>
-    <p>When you check out with a card at a Braintree or PayPal merchant, that merchant keeps its own saved copy. You can't see them all, and you can't take one back. Keyring shows every card you've saved across merchants, lets you lock or revoke any one (you confirm each action yourself), and explains any charge you don't recognize.</p>
+    <p>When you check out with a card at a Braintree or PayPal merchant, that merchant keeps its own saved copy. You can't see them all, and you can't take one back. Keyring shows every card you've saved across merchants, lets you lock or revoke any one (you confirm each action yourself), explains any charge you don't recognize, and at checkout shows which way to pay actually pays you more.</p>
+    <p class="muted small" id="sessionNote">Each visitor gets a private demo. Reset only clears your session.</p>
   </section>
-
-  <section class="panel" id="keyPanel">
-    <div class="head">
-      <div><h2>1 · Your key</h2><p class="muted">A random secret only you hold. Merchants link saved cards to its public handle, not to your email or phone number.</p></div>
-      <div class="btns"><button id="createKey" class="primary">Create my key</button></div>
-    </div>
-    <div id="keyInfo" class="keybox" hidden></div>
-  </section>
-
 
   <section class="panel shop-panel" id="shopPanel">
     <div class="shop-intro">
       <div>
-        <p class="shop-kicker">Smart checkout</p>
-        <h2>Shop a designer dress at Maison Vale Boutique</h2>
-        <p>Atelier silk midi dress · <b>$2,450.00</b>. You've confirmed this purchase is legitimate. At the point of purchase, pick one of three payment options — airline miles, cash back, or the cheapest transfer — each with a computed benefit underneath.</p>
+        <p class="shop-kicker">Smart checkout · start here</p>
+        <h2>See the payment benefits before you buy</h2>
+        <p>Atelier silk midi dress at Maison Vale Boutique · <b>$2,450.00</b>. A purchase you confirm is legitimate. Compare airline miles, cash back, and a $0-fee bank transfer side by side. Every number is computed from the example reward rules, not typed into the page.</p>
       </div>
-      <button id="openShop" class="primary shop-btn" disabled>Shop: designer dress ($2,450)</button>
+      <div class="btns">
+        <button id="openShop" class="primary shop-btn">Shop: designer dress ($2,450)</button>
+      </div>
     </div>
+    <p class="disclaimer" id="shopDisclaimer">Example reward terms (sandbox demo), not real card terms.</p>
+    <div id="benefitGrid" class="benefit-grid" aria-live="polite"><p class="muted">Loading payment benefits…</p></div>
+    <div id="benefitTransfer"></div>
+  </section>
+
+  <section class="panel" id="keyPanel">
+    <div class="head">
+      <div><h2>1 · Your key</h2><p class="muted">A random secret only you hold. Merchants link saved cards to its public handle, not to your email or phone number. Smart checkout benefits above are visible before you create a key; confirming a purchase still needs the key.</p></div>
+      <div class="btns"><button id="createKey" class="primary">Create my key</button></div>
+    </div>
+    <div id="keyInfo" class="keybox" hidden></div>
   </section>
 
   <section class="panel">
@@ -107,6 +113,19 @@
 <div id="drawer" class="drawer" hidden><div class="backdrop" data-close></div><div class="drawer-body"><button class="close" data-close aria-label="Close">×</button><div id="drawerContent"></div></div></div>
 <div id="modal" class="modal" hidden><div class="backdrop" data-close></div><div class="modal-body"><button class="close" data-close aria-label="Close">×</button><div id="modalContent"></div></div></div>
 <div id="shopModal" class="modal shop-modal" hidden><div class="backdrop" data-close></div><div class="modal-body shop-body"><button class="close" data-close aria-label="Close">×</button><div id="shopContent"></div></div></div>
+<div id="guide" class="guide" hidden>
+  <div class="guide-panel" role="dialog" aria-labelledby="guideTitle" aria-modal="true">
+    <p class="shop-kicker">Guided demo · about 3 minutes</p>
+    <h2 id="guideTitle">Walk through Keyring</h2>
+    <p id="guideBody" class="muted"></p>
+    <ol id="guideSteps" class="guide-steps"></ol>
+    <div id="guideStatus" class="guide-status" hidden></div>
+    <div class="btns">
+      <button id="guideNext" class="primary">Start</button>
+      <button id="guideClose" class="secondary">Close</button>
+    </div>
+  </div>
+</div>
 <script src="/app.js" type="module"></script>
 </body>
 </html>

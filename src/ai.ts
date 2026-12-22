@@ -35,11 +35,11 @@ const GROUNDING = `Rules:
 /** Used by the smoke test (body.forceFallback) to prove the template path works when Gemini is down. */
 const FORCED: Attempt = { model: "-", ok: false, ms: 0, error: "forced fallback (test)" };
 
-const allowedFor = (status: CardCtx["status"]): Action[] =>
+export const allowedFor = (status: CardCtx["status"]): Action[] =>
   status === "active" ? ["keep", "lock_card", "revoke_card", "dispute"] : status === "locked" ? ["keep", "unlock_card", "revoke_card", "dispute"] : ["keep", "dispute"];
 
-/** Every dollar amount the model writes must appear in the data we gave it (catches invented numbers). */
-function ungroundedAmount(text: string, data: unknown): string | null {
+/** Every dollar amount the model writes must appear in the data we gave it (catches invented numbers). Exported for unit tests. */
+export function ungroundedAmount(text: string, data: unknown): string | null {
   const known = new Set<string>();
   JSON.stringify(data).replace(/\d+(?:\.\d+)?/g, (n) => { known.add(Number(n).toFixed(2)); return n; });
   for (const m of text.matchAll(/\$\s?([\d,]+(?:\.\d{1,2})?)/g)) {
