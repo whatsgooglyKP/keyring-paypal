@@ -28,6 +28,11 @@ async function loadStatus() {
   if (!status.keyring) { localStorage.removeItem("keyring.key"); localStorage.removeItem("keyring.handle"); }
   renderKey();
   renderMerchants();
+  renderBell();
+  const note = $("#sessionNote");
+  if (note) note.textContent = status.session?.isolated
+    ? "This browser has its own private demo. Reset only clears your session, not anyone else's."
+    : "Demo session ready.";
   const mt = status.model.metrics || {};
   $("#footerMeta").innerHTML = `Charge recognizer: logistic regression on ${status.model.features.length} features, trained on <b>synthetic</b> data (held-out ROC AUC ${mt.roc_auc ?? "?"} on synthetic data, not real-world performance). ${status.ai?.configured ? `Plain-English explanations and answers by Google Gemini (${esc(status.ai.models.join(" → "))}), grounded only in the model's facts; the score always comes from the model, and a labeled template is used if Gemini is unavailable.` : "Gemini not configured: explanations are deterministic templates."} Saved-card history before today is synthetic and labeled as such. PayPal sandbox only. MIT license.`;
 }
@@ -42,7 +47,7 @@ function renderKey() {
   else if (status.keyring) { info.hidden = false; info.innerHTML = `<span class="muted">A key exists but isn't in this browser. Reset the demo to start over.</span>`; }
   else info.hidden = true;
   const shop = $("#openShop");
-  if (shop) { shop.disabled = !has; shop.title = has ? "Open smart checkout for the $2,450 designer dress" : "Create your key first"; }
+  if (shop) { shop.disabled = false; shop.title = has ? "Open smart checkout for the $2,450 designer dress" : "See the payment benefits. Create a key to confirm a purchase."; }
 }
 
 function renderMerchants() {
@@ -328,11 +333,13 @@ setInterval(() => { if (!streamLive && key()) loadAlerts(); }, 5000);
 // ---------- smart checkout (Maison Vale Boutique) ----------
 const $$all = (s) => document.querySelectorAll(s);
 
-function optionHtml(o) {
-  return `<label class="pay-option" data-option="${esc(o.id)}">
+function optionHtml(o, bestId) {
+  const best = o.id === bestId;
+  return `<label class="pay-option${best ? " best" : ""}" data-option="${esc(o.id)}">
       <input type="radio" name="shopPay" value="${esc(o.id)}" aria-label="${esc(o.productName)}">
       <span class="pay-box" aria-hidden="true"></span>
       <div class="pay-body">
+        ${best ? `<div class="best-badge">Best value</div>` : ""}
         <div class="pay-title"><b>${esc(o.productName)}</b> · ${esc(o.brand)} •••• ${esc(o.last4)}
           ${o.simulated ? `<span class="src sim">simulated</span>` : `<span class="src real">PayPal vault</span>`}</div>
         <div class="pay-headline">${esc(o.benefits.headline)}</div>
@@ -340,6 +347,28 @@ function optionHtml(o) {
         <p class="pay-fee">Transfer fee: ${esc(o.benefits.feeLabel)}</p>
       </div>
     </label>`;
+}
+
+function benefitCardHtml(o, bestId) {
+  const best = o.id === bestId;
+  return `<article class="benefit-card${best ? " best" : ""}" data-benefit="${esc(o.id)}">
+    ${best ? `<div class="best-badge">Best value</div>` : ""}
+    <h3>${esc(o.productName)}</h3>
+    <div class="m">${esc(o.brand)} •••• ${esc(o.last4)} ${o.simulated ? "· simulated ACH" : "· PayPal vault"}</div>
+    <div class="pay-headline">${esc(o.benefits.headline)}</div>
+    <p class="pay-math">${esc(o.benefits.math)}</p>
+    <p class="pay-fee">Transfer fee: ${esc(o.benefits.feeLabel)}</p>
+  </article>`;
+}
+
+async function loadCheckoutPreview() {
+  const r = await api("/api/smart-checkout");
+  if (!r.ok) { $("#benefitGrid").innerHTML = `<p class="muted">Could not load smart checkout benefits.</p>`; return null; }
+  const q = r.data;
+  $("#shopDisclaimer").textContent = q.disclaimer || q.purchase?.disclaimer || "";
+  $("#benefitGrid").innerHTML = q.options.map((o) => benefitCardHtml(o, q.bestOptionId)).join("");
+  $("#benefitTransfer").innerHTML = transferHtml(q.transfer);
+  return q;
 }
 
 function transferHtml(tr) {
@@ -357,7 +386,8 @@ function bindShopSelection() {
   if (!list || !confirm) return;
   const sync = () => {
     const sel = $("#shopContent input[name=shopPay]:checked");
-    confirm.disabled = !sel;
+    confirm.disabled = !sel || !key();
+    confirm.title = !key() ? "Create your key first to confirm a purchase" : "";
     for (const lab of $$all("#shopContent .pay-option")) lab.classList.toggle("selected", !!lab.querySelector("input")?.checked);
   };
   list.addEventListener("change", sync);
@@ -381,7 +411,7 @@ function renderShop(data, recommendation) {
       </div>
     </div>
     <p class="disclaimer">${esc(p.disclaimer || data.disclaimer)}</p>
-    <div class="pay-list" role="radiogroup" aria-label="Payment options">${data.options.map(optionHtml).join("")}</div>
+    <div class="pay-list" role="radiogroup" aria-label="Payment options">${data.options.map((o) => optionHtml(o, data.bestOptionId)).join("")}</div>
     ${transferHtml(data.transfer)}
     <div class="recommend" id="shopRec">${recSrc}<p>${esc(rec.text)}</p></div>
     <div class="shop-actions">
@@ -393,11 +423,17 @@ function renderShop(data, recommendation) {
 }
 
 async function openShop() {
-  if (!key()) return toast("Create your key first.", "err");
   const r = await api("/api/smart-checkout");
   if (!r.ok) return toast(esc(r.data.error || "Could not load checkout"), "err");
   renderShop(r.data);
   $("#shopModal").hidden = false;
+  if (!key()) {
+    const box = $("#shopRec");
+    if (box) box.innerHTML = `<span class="ai-src tpl">Template recommendation</span><p>${esc(r.data.templateRecommendation)}</p><p class="m">Create your key to confirm a purchase. The benefit math above does not need a key.</p>`;
+    const confirm = $("#confirmShop");
+    if (confirm) { confirm.disabled = true; confirm.title = "Create your key first to confirm a purchase"; }
+    return;
+  }
   const rec = await api("/api/smart-checkout/recommend", { method: "POST", body: {} });
   const box = $("#shopRec");
   if (box && rec.ok && rec.data.recommendation) {
@@ -410,6 +446,11 @@ async function openShop() {
 }
 
 async function confirmShop(btn) {
+  if (!key()) {
+    const hint = $("#shopHint");
+    if (hint) hint.textContent = "Create your key first to confirm a purchase. The benefit math does not need a key.";
+    return toast("Create your key first to confirm a purchase.", "err");
+  }
   const sel = $("#shopContent input[name=shopPay]:checked");
   if (!sel) return toast("Select a payment option.", "err");
   btn.disabled = true;
@@ -428,6 +469,141 @@ async function confirmShop(btn) {
   toast(`Maison Vale Boutique charged ${money(c.amount)} with ${esc(r.data.option?.productName || sel.value)} (${via}). Benefit: <b>${esc(benefit)}</b>. Recognizer: ${esc(c.recognition?.headline || "")} — you confirmed this is legitimate, so no alert was raised.`, c.status === "completed" ? "ok" : "err");
   $("#shopModal").hidden = true;
   return refresh();
+}
+
+// ---------- guided demo for judges ----------
+const GUIDE = [
+  { id: "intro", title: "Smart Checkout, then the saved-card key", body: "This walkthrough uses the real demo: Smart Checkout benefits, a suspicious gym charge with an explanation, Lock, then Revoke. If PayPal sandbox credentials are missing, card saves and charges are labeled simulated. Nothing is locked or revoked until the step says so, and you can close this panel at any time." },
+  { id: "checkout", title: "1 · Smart Checkout benefits", body: "Keyring computes airline miles, cash back, and the $0-fee transfer on the $2,450 dress. Cash back is the Best Value on dollar benefit. We will confirm the cash-back option (creating your key first if needed)." },
+  { id: "alert", title: "2 · Anomaly alert and explanation", body: "Save cards at the three merchants, then let IronWorks Gym charge the $249 reactivation fee. Keyring's model scores it; an alert appears with Gemini's explanation or the labeled template fallback." },
+  { id: "lock", title: "3 · Lock the gym card", body: "Lock is reversible. The next gym charge is blocked by Keyring before it reaches PayPal. The alert is marked handled." },
+  { id: "revoke", title: "4 · Revoke StreamCo+ and read PayPal's answer", body: "Revoke deletes the saved card from that merchant's PayPal vault. A later charge with the deleted token should be refused by PayPal (403) when sandbox credentials are present. If this session is offline, the UI will say the proof is local/simulated." },
+  { id: "done", title: "Done", body: "You saw Smart Checkout benefits, a scored anomaly with an explanation, Lock, and Revoke. Open any charge for the full recognizer, or Reset your demo to start over." },
+];
+let guideIndex = 0;
+let guideBusy = false;
+
+function renderGuide() {
+  const step = GUIDE[guideIndex];
+  $("#guideTitle").textContent = step.title;
+  $("#guideBody").textContent = step.body;
+  $("#guideSteps").innerHTML = GUIDE.filter((s) => s.id !== "intro").map((s, i) => {
+    const n = i + 1;
+    const cls = guideIndex > n ? "done" : guideIndex === n ? "current" : "";
+    return `<li class="${cls}">${esc(s.title.replace(/^\d · /, ""))}</li>`;
+  }).join("");
+  $("#guideNext").textContent = guideIndex === 0 ? "Start" : guideIndex === GUIDE.length - 1 ? "Finish" : "Run this step";
+  $("#guideClose").hidden = guideIndex === GUIDE.length - 1;
+  $("#guide").hidden = false;
+}
+
+function guideStatus(html, kind = "") {
+  const el = $("#guideStatus");
+  el.hidden = false;
+  el.className = `guide-status ${kind}`;
+  el.innerHTML = html;
+}
+
+async function ensureKey() {
+  if (key()) return;
+  const r = await api("/api/keyring", { method: "POST" });
+  if (!r.ok) throw new Error(r.data.error || "Could not create key");
+  localStorage.setItem("keyring.key", r.data.key);
+  localStorage.setItem("keyring.handle", r.data.handle);
+  await loadStatus();
+}
+
+async function runGuideStep(id) {
+  if (id === "intro") return;
+  if (id === "checkout") {
+    await ensureKey();
+    await loadCheckoutPreview();
+    const pay = await api("/api/smart-checkout/pay", { method: "POST", body: { optionId: "cashback", confirmedLegitimate: true } });
+    if (!pay.data.charge) throw new Error(pay.data.error || "Smart checkout payment failed");
+    const src = pay.data.charge.source === "paypal_sandbox" ? `PayPal order ${pay.data.charge.orderId}` : `labeled simulation${pay.data.charge.simulatedReason ? ": " + pay.data.charge.simulatedReason : ""}`;
+    guideStatus(`Cash-back purchase completed (${esc(src)}). Benefit: <b>${esc(pay.data.benefits?.headline || "$500.00 cash back")}</b>. Best Value on dollar benefit is cash back; miles and the $0-fee transfer stay visible above.`, "ok");
+    await refresh();
+    return;
+  }
+  if (id === "alert") {
+    await ensureKey();
+    for (const mid of ["streamco", "beanbrew", "ironworks"]) {
+      const r = await api(`/api/merchants/${mid}/save-card`, { method: "POST", body: { handle: handle() } });
+      if (!r.ok) throw new Error(r.data.error || `Could not save ${mid}`);
+    }
+    await api("/api/merchants/streamco/charge", { method: "POST", body: { amount: 15.49, description: "Monthly renewal" } });
+    const gym = await api("/api/merchants/ironworks/charge", { method: "POST", body: { amount: 249, description: "Reactivation fee" } });
+    if (!gym.data.charge) throw new Error(gym.data.error || "Gym charge failed");
+    let alert = null;
+    for (let i = 0; i < 40; i++) {
+      const list = await api("/api/key/alerts");
+      alert = (list.data.alerts || []).find((a) => a.id === gym.data.alertId);
+      if (alert && !alert.aiPending) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    const src = alert?.ai?.source === "gemini" ? `Gemini (${alert.ai.model || "model"})` : "labeled template fallback";
+    const expl = alert?.ai?.explanation || gym.data.charge.recognition?.headline || "";
+    const offline = gym.data.charge.source === "simulated" ? " Gym charge is a labeled simulation (PayPal sandbox not used on this run)." : ` PayPal order ${gym.data.charge.orderId || ""}.`;
+    guideStatus(`Gym $249 scored <b>${esc(gym.data.charge.recognition?.headline || "")}</b> and raised an alert. Explanation source: <b>${esc(src)}</b>. ${esc(expl)}${esc(offline)}`, "ok");
+    await loadAlerts();
+    await refresh();
+    return;
+  }
+  if (id === "lock") {
+    const cards = (await api("/api/key/cards")).data.cards || [];
+    const gym = cards.find((c) => c.merchantId === "ironworks" && c.status !== "revoked");
+    if (!gym) throw new Error("No gym card to lock");
+    const locked = await api(`/api/key/cards/${gym.id}/lock`, { method: "POST", body: { confirm: true, locked: true } });
+    if (!locked.ok) throw new Error(locked.data.error || "Lock failed");
+    const blocked = await api("/api/merchants/ironworks/charge", { method: "POST", body: { amount: 249, description: "Retry after lock" } });
+    guideStatus(`Gym card locked. Next charge: <b>${esc(blocked.data.charge?.status || "blocked")}</b>. ${esc(blocked.data.charge?.blockedReason || "")}`, "ok");
+    await refresh();
+    return;
+  }
+  if (id === "revoke") {
+    const cards = (await api("/api/key/cards")).data.cards || [];
+    const sc = cards.find((c) => c.merchantId === "streamco" && c.status !== "revoked");
+    if (!sc) throw new Error("No StreamCo card to revoke");
+    const intent = await api(`/api/key/cards/${sc.id}/revoke-intent`, { method: "POST" });
+    if (!intent.ok) throw new Error(intent.data.error || "Revoke intent failed");
+    const rv = await api(`/api/key/cards/${sc.id}/revoke`, { method: "POST", body: { intentId: intent.data.intent.id, confirm: true, acknowledgeSubscription: true } });
+    if (!rv.ok) throw new Error(rv.data.error || "Revoke failed");
+    const after = await api("/api/merchants/streamco/charge", { method: "POST", body: { amount: 15.49, description: "Renewal after revoke" } });
+    const rej = after.data.charge?.paypalRejection;
+    let proof;
+    if (sc.source === "paypal_vault" && rej) {
+      proof = `PayPal refused the deleted token: HTTP ${rej.httpStatus} ${rej.error || ""} (debug ${rej.debugId || "n/a"}). DELETE ${rv.data.deleteCall?.httpStatus}, GET afterwards ${rv.data.verifyCall?.httpStatus}.`;
+    } else {
+      proof = `Local/simulated revoke: this card was not a live PayPal vault token on this run, so there is no PayPal 403 debug id to show. Keyring still blocked the next charge (${after.data.charge?.status || "blocked"}).`;
+    }
+    guideStatus(`StreamCo+ card revoked. ${esc(proof)}`, "ok");
+    await refresh();
+    return;
+  }
+}
+
+function startGuidedDemo() {
+  guideIndex = 0;
+  $("#guideStatus").hidden = true;
+  renderGuide();
+}
+
+async function advanceGuidedDemo() {
+  if (guideBusy) return;
+  if (guideIndex === GUIDE.length - 1) { $("#guide").hidden = true; return; }
+  guideBusy = true;
+  $("#guideNext").disabled = true;
+  try {
+    if (guideIndex === 0) { guideIndex = 1; renderGuide(); return; }
+    await runGuideStep(GUIDE[guideIndex].id);
+    guideIndex += 1;
+    renderGuide();
+  } catch (e) {
+    guideStatus(esc(e.message || String(e)), "err");
+  } finally {
+    guideBusy = false;
+    $("#guideNext").disabled = false;
+  }
 }
 
 document.addEventListener("click", async (e) => {
@@ -452,7 +628,10 @@ document.addEventListener("click", async (e) => {
     toast(`Key created. Handle <code>${esc(r.data.handle)}</code>. The secret is stored only in this browser.`, "ok");
     await loadStatus(); await refresh(); await loadAlerts({ initial: true }); connectStream(); return;
   }
-  if (t.id === "reset") { if (!confirm("Reset the demo? This deletes the demo's sandbox vault tokens and local data.")) return; await api("/api/demo/reset", { method: "POST" }); localStorage.clear(); sessionStorage.removeItem("keyring.hiddenBanners"); if (streamCtl) streamCtl.abort(); streamCtl = null; alerts = []; seenAlerts.clear(); $("#drawer").hidden = true; $("#modal").hidden = true; const smR = $("#shopModal"); if (smR) smR.hidden = true; $("#toast").hidden = true; await loadStatus(); await refresh(); renderAlerts(); return; }
+  if (t.id === "guidedDemo") return startGuidedDemo();
+  if (t.id === "guideNext") return advanceGuidedDemo();
+  if (t.id === "guideClose") { $("#guide").hidden = true; return; }
+  if (t.id === "reset") { if (!confirm("Reset YOUR demo? This deletes this session's sandbox vault tokens and local data. Other visitors are not affected.")) return; await api("/api/demo/reset", { method: "POST" }); localStorage.clear(); sessionStorage.removeItem("keyring.hiddenBanners"); if (streamCtl) streamCtl.abort(); streamCtl = null; alerts = []; seenAlerts.clear(); $("#drawer").hidden = true; $("#modal").hidden = true; const smR = $("#shopModal"); if (smR) smR.hidden = true; $("#toast").hidden = true; await loadStatus(); await refresh(); renderAlerts(); await loadCheckoutPreview(); return; }
   if (t.id === "verify") { t.disabled = true; const r = await api("/api/key/verify", { method: "POST" }); t.disabled = false; toast(r.ok ? "Checked each merchant's PayPal vault." : esc(r.data.error), r.ok ? "ok" : "err"); return refresh(); }
   if (t.dataset.save) {
     t.disabled = true; t.textContent = "Saving with PayPal vault…";
@@ -485,7 +664,16 @@ document.addEventListener("submit", (e) => {
   ask(e.target.dataset.charge, $("#askInput").value);
 });
 
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  $("#drawer").hidden = true;
+  $("#modal").hidden = true;
+  const sm = $("#shopModal"); if (sm) sm.hidden = true;
+  const g = $("#guide"); if (g) g.hidden = true;
+});
+
 await loadStatus();
+await loadCheckoutPreview();
 await refresh();
 await loadAlerts({ initial: true });
 connectStream();

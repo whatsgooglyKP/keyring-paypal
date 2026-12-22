@@ -13,6 +13,11 @@ const wait = () => page.waitForLoadState("networkidle");
 const charge = async (sel) => { await Promise.all([page.waitForResponse((r) => r.url().includes("/charge")), page.click(sel)]); await page.waitForResponse((r) => r.url().includes("/api/key/api-log")); await page.waitForTimeout(300); };
 
 await page.goto(BASE); await wait();
+await page.waitForSelector("#benefitGrid .benefit-card");
+await shot("00-smart-checkout-benefits");
+await page.click("#openShop"); await page.waitForSelector("#shopModal:not([hidden]) .pay-option");
+await shot("12-smart-checkout-modal", false);
+await page.click("#shopModal button.close");
 await page.click("#reset"); await page.waitForTimeout(3000); await wait();
 await page.click("#createKey"); await wait();
 for (const m of ["streamco", "beanbrew", "ironworks"]) { await page.click(`[data-save="${m}"]`); await page.waitForSelector(`[data-save="${m}"]:not([disabled])`); await wait(); }

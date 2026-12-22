@@ -7,7 +7,11 @@ import { metrics, modelInfo } from "./model.js";
 import { recognize } from "./recognizer.js";
 import { answerQuestion, explainCharge, recommendCheckout, type CardCtx, type ChargeCtx } from "./ai.js";
 import { geminiConfigured, modelChain } from "./gemini.js";
-import { id, load, save, sha256, syntheticHistory, type Alert, type Card, type Charge, type State } from "./store.js";
+import {
+  SESSION_COOKIE, SESSION_HEADER, cleanupExpiredSessions, currentSessionId, id, load, newSessionId,
+  normalizeSessionId, runWithSession, save, sha256, syntheticHistory, touch,
+  type Alert, type Card, type Charge, type State,
+} from "./store.js";
 import {
   chargeVaultedCard, createPaymentToken, createSetupToken, deletePaymentToken, getPaymentToken,
   listPaymentTokens, paypalConfigured, pingPayPal, type ApiCall, type Rec, type TestCard,
@@ -16,6 +20,52 @@ import { buildSmartCheckout, optionDef, PURCHASE, type PaymentOptionDef } from "
 
 const app = express();
 app.use(express.json());
+
+function parseCookies(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
+
+/** Browsers get a private demo. scripts/smoke.mjs (Node fetch, no cookie) stays on the default session. */
+function wantsBrowserSession(req: express.Request): boolean {
+  const ua = req.get("user-agent") || "";
+  const accept = req.get("accept") || "";
+  return /Mozilla|Chrome|Safari|Firefox|Edg|Playwright/i.test(ua) || accept.includes("text/html");
+}
+
+function resolveSessionId(req: express.Request, res: express.Response): string {
+  const header = req.get(SESSION_HEADER);
+  if (header) return normalizeSessionId(header);
+  const cookie = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  if (cookie) return normalizeSessionId(cookie);
+  if (wantsBrowserSession(req)) {
+    const sid = newSessionId();
+    const secure = req.secure || req.get("x-forwarded-proto") === "https";
+    res.append("Set-Cookie", `${SESSION_COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24}${secure ? "; Secure" : ""}`);
+    res.setHeader("X-Keyring-Session", sid);
+    return sid;
+  }
+  return "default";
+}
+
+let lastCleanup = 0;
+app.use((req, res, next) => {
+  if (Date.now() - lastCleanup > 60_000) { lastCleanup = Date.now(); cleanupExpiredSessions(); }
+  const sid = resolveSessionId(req, res);
+  runWithSession(sid, () => {
+    touch(sid);
+    next();
+  });
+});
+
 app.use(express.static(PUBLIC_DIR));
 
 const DAY = 86400_000;
@@ -43,7 +93,8 @@ app.get("/api/status", async (_req, res) => {
   const ping = cfg.ok ? await pingPayPal() : { ok: false, error: cfg.reason };
   const s = load();
   res.json({ paypal: { configured: cfg.ok, authOk: ping.ok, error: ping.error, env: "sandbox" }, keyring: s.keyring ? { handle: s.keyring.handle, createdAt: s.keyring.createdAt } : null,
-    merchants: MERCHANTS.map(({ testCard, ...m }) => ({ ...m, testCardLast4: testCard.number.slice(-4) })), model: { ...modelInfo, metrics }, ai: { provider: "google-gemini", configured: geminiConfigured(), models: modelChain() }, alerts: { threshold: ALERT_THRESHOLD }, shop: { buttonLabel: PURCHASE.buttonLabel, amount: PURCHASE.amount, merchantName: PURCHASE.merchantName, productName: PURCHASE.productName, disclaimer: PURCHASE.disclaimer } });
+    merchants: MERCHANTS.map(({ testCard, ...m }) => ({ ...m, testCardLast4: testCard.number.slice(-4) })), model: { ...modelInfo, metrics }, ai: { provider: "google-gemini", configured: geminiConfigured(), models: modelChain() }, alerts: { threshold: ALERT_THRESHOLD }, shop: { buttonLabel: PURCHASE.buttonLabel, amount: PURCHASE.amount, merchantName: PURCHASE.merchantName, productName: PURCHASE.productName, disclaimer: PURCHASE.disclaimer },
+    session: { isolated: currentSessionId() !== "default", id: currentSessionId() === "default" ? "default" : "private" } });
 });
 
 app.post("/api/keyring", (_req, res) => {
@@ -415,7 +466,9 @@ function maybeCreateAlert(s: State, ch: Charge, card: Card): Alert | null {
 
 /** Same Gemini path (with retry, model fallback, labeled template) as the charge drawer. Runs after the merchant's response. */
 async function attachAlertExplanation(alertId: string, forceFallback = false) {
+  const sid = currentSessionId();
   try {
+    await runWithSession(sid, async () => {
     const s = load();
     const a = s.alerts.find((x) => x.id === alertId); const ch = a && s.charges.find((c) => c.id === a.chargeId); const card = ch && s.cards.find((c) => c.id === ch.cardId);
     if (!a || !ch || !card) return;
@@ -429,9 +482,12 @@ async function attachAlertExplanation(alertId: string, forceFallback = false) {
     if (ch2 && ai.source === "gemini" && !forceFallback) ch2.ai = { ...ai, cardStatus: ctx.status };
     save(s2);
     broadcast("alert", { alert: alertView(a2), unread: unreadCount(s2) });
+    });
   } catch (e) {
-    const s = load(); const a = s.alerts.find((x) => x.id === alertId);
-    if (a) { a.aiPending = false; save(s); broadcast("alert", { alert: alertView(a), unread: unreadCount(s) }); }
+    runWithSession(sid, () => {
+      const s = load(); const a = s.alerts.find((x) => x.id === alertId);
+      if (a) { a.aiPending = false; save(s); broadcast("alert", { alert: alertView(a), unread: unreadCount(s) }); }
+    });
     console.error("alert explanation failed:", (e as Error).message);
   }
 }
@@ -444,19 +500,26 @@ function resolveAlertsForCard(s: State, cardId: string, how: "locked" | "revoked
 }
 
 // Real-time push: Server-Sent Events over an authenticated fetch stream (the key travels in a header, never in a URL).
-const streams = new Set<Response>();
+// Streams are per visitor session so one judge's alerts never land on another judge's page.
+const streams = new Map<string, Set<Response>>();
+function sessionStreams(sid = currentSessionId()): Set<Response> {
+  let set = streams.get(sid);
+  if (!set) { set = new Set(); streams.set(sid, set); }
+  return set;
+}
 function broadcast(event: string, data: unknown) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const r of streams) r.write(msg);
+  for (const r of sessionStreams()) r.write(msg);
 }
-setInterval(() => { for (const r of streams) r.write(": ping\n\n"); }, 20_000).unref();
+setInterval(() => { for (const set of streams.values()) for (const r of set) r.write(": ping\n\n"); }, 20_000).unref();
 
 app.get("/api/key/alerts/stream", requireKey, (req, res) => {
+  const sid = currentSessionId();
   res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   res.flushHeaders();
   res.write(`event: hello\ndata: ${JSON.stringify({ unread: unreadCount(load()), threshold: ALERT_THRESHOLD })}\n\n`);
-  streams.add(res);
-  req.on("close", () => streams.delete(res));
+  sessionStreams(sid).add(res);
+  req.on("close", () => sessionStreams(sid).delete(res));
 });
 
 app.get("/api/key/alerts", requireKey, (_req, res) => {
@@ -488,20 +551,21 @@ app.post("/api/key/alerts/:id/dismiss", requireKey, (req, res) => {
 
 app.get("/api/key/api-log", requireKey, (_req, res) => res.json({ calls: [...load().apiLog].reverse() }));
 
-/** Reset: deletes every still-active sandbox token we created, then clears local state. */
+/** Reset: deletes every still-active sandbox token in THIS visitor's session, then clears that session only. */
 app.post("/api/demo/reset", async (_req, res) => {
   const s = load();
   const cleanup: ApiCall[] = [];
   for (const c of s.cards) if (c.source === "paypal_vault" && !c.revokedAt && c.paymentTokenId) cleanup.push((await deletePaymentToken(c.paymentTokenId)).log);
   save({ cards: [], charges: [], consents: [], intents: [], apiLog: [], alerts: [] });
   broadcast("reset", {});
-  for (const c of streams) c.end(); // the old key is gone; open pages reconnect with the new key
-  streams.clear();
-  res.json({ ok: true, deletedSandboxTokens: cleanup.length });
+  const sid = currentSessionId();
+  for (const c of sessionStreams(sid)) c.end(); // the old key is gone; open pages reconnect with the new key
+  streams.delete(sid);
+  res.json({ ok: true, deletedSandboxTokens: cleanup.length, sessionIsolated: sid !== "default" });
 });
 
 const port = Number(process.env.PORT) || 3001;
-app.listen(port, () => {
+app.listen(port, "0.0.0.0", () => {
   const cfg = paypalConfigured();
-  console.log(`Keyring running on http://localhost:${port}  (PayPal sandbox ${cfg.ok ? "configured" : "NOT configured: " + cfg.reason})`);
+  console.log(`Keyring running on http://0.0.0.0:${port}  (PayPal sandbox ${cfg.ok ? "configured" : "NOT configured: " + cfg.reason})`);
 });

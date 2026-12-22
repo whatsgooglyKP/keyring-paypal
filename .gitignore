@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 data/*.json
+data/sessions/
 __pycache__/
 .venv/
 *.log
